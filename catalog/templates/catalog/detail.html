@@ -1,0 +1,330 @@
+{% extends 'catalog/base.html' %}
+{% load ornament_sources %}
+{% block title %}{{ seo_title }}{% endblock %}
+{% block content %}
+<div class="detail-nav"><nav class="detail-nav-links" aria-label="Навигация по карточкам"><a href="{{ return_to }}">← {{ return_label }}</a>{% if next_url %}<a href="{{ next_url }}">Следующая карточка →</a>{% endif %}</nav><span>{{ record.original_path }}</span></div>
+<div class="detail-layout">
+  <section class="detail-image">
+    {% if record.image %}
+      <div class="segment-stage" id="segment-stage" {% if perms.catalog.change_imagerecord %}data-preview-url="{% url 'segment_preview' record.pk %}" data-save-url="{% url 'segment_create' record.pk %}" data-image-sha256="{{ record.sha256 }}"{% endif %}>
+        <img class="segment-photo" src="{{ record.thumbnail.url }}" alt="{{ seo_image_alt }}">
+        <img class="segment-overlay" id="segment-overlay" alt="" hidden>
+        <div class="segment-points" id="segment-points" aria-hidden="true"></div>
+        <div id="segment-box-overlay" hidden style="position:absolute;border:2px dashed #1769aa;pointer-events:none;box-sizing:border-box"></div>
+      </div>
+      <p><a href="{{ record.image.url }}" target="_blank" rel="noopener">Открыть оригинал</a> · {{ record.width }} × {{ record.height }} пикселей</p>
+    {% else %}
+      <div class="detail-missing"><span>◫</span><p>Изображение ещё не загружено</p></div>
+    {% endif %}
+    {% if record.image %}
+      <section class="segments-section" aria-labelledby="segments-title">
+        <h2 id="segments-title">Сегменты изображения</h2>
+        {% if segments %}
+          <ol class="segment-list">
+            {% for segment in segments %}
+              <li>
+                <div class="segment-list-head"><strong>Сегмент {{ forloop.counter }}</strong><button type="button" class="button secondary segment-show" data-mask-url="{{ segment.mask.url }}">Показать</button></div>
+                {% if perms.catalog.change_imagerecord %}
+                  <form method="post" action="{% url 'segment_edit' record.pk segment.pk %}" class="segment-description-form">
+                    {% csrf_token %}<input type="hidden" name="return_to" value="{{ return_to }}">
+                    <label>Описание сегмента<textarea name="description" maxlength="2000" rows="2" required>{{ segment.description }}</textarea></label>
+                    <button class="button secondary" type="submit">Сохранить описание</button>
+                  </form>
+                  <form method="post" action="{% url 'segment_delete' record.pk segment.pk %}" class="segment-delete-form">
+                    {% csrf_token %}<input type="hidden" name="return_to" value="{{ return_to }}">
+                    <button class="button danger" type="submit">Удалить сегмент</button>
+                  </form>
+                {% else %}
+                  <p>{{ segment.description|linebreaksbr }}</p>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ol>
+          <button class="button secondary" id="segment-hide" type="button">Скрыть выделение</button>
+        {% else %}<p class="segments-empty">Сегменты пока не добавлены.</p>{% endif %}
+        {% if perms.catalog.change_imagerecord %}
+          <div class="segment-editor">
+            <button class="button secondary" type="button" id="segment-start">Новый сегмент</button>
+            <div id="segment-controls" hidden>
+              <p>«Весь рисунок рамкой» выделяет все штрихи на белом фоне внутри рамки. Не захватывайте подпись. Для нейросетевого выделения используйте точки или снимите флажок «Штрихи на белом фоне».</p>
+              <div class="segment-editor-actions">
+                <button class="button secondary" type="button" id="segment-box">Весь рисунок рамкой</button>
+                <button class="button secondary is-selected" type="button" id="segment-positive">Точка внутри</button>
+                <button class="button secondary" type="button" id="segment-negative">Точка снаружи</button>
+                <button class="button secondary" type="button" id="segment-reset">Сбросить выделение</button>
+              </div>
+              <label style="display:block;margin:12px 0"><input type="checkbox" id="segment-ink"> Штрихи на белом фоне — выделить весь рисунок внутри рамки</label>
+              <label>Описание сегмента<textarea id="segment-description" maxlength="2000" rows="3" placeholder="Что изображено в выделенной области"></textarea></label>
+              <button class="button primary" type="button" id="segment-save" disabled>Сохранить сегмент</button>
+              <p id="segment-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
+    {% if perms.catalog.change_imagerecord %}
+      <div class="image-file-tools">
+        <h2>Файл изображения</h2>
+        <form method="post" action="{% url 'replace_record_image' record.pk %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="hidden" name="return_to" value="{{ return_to }}">
+          <label for="replacement-image">{% if record.image %}Выберите новый файл для замены{% else %}Выберите файл для загрузки{% endif %}</label>
+          <input id="replacement-image" type="file" name="image" accept="image/jpeg,image/png,image/webp,image/tiff" required>
+          <button class="button primary" type="submit">{% if record.image %}Заменить изображение{% else %}Загрузить изображение{% endif %}</button>
+        </form>
+        {% if record.image %}
+          <button class="button danger" type="button" id="open-delete-image-dialog">Удалить изображение</button>
+        {% else %}
+          <button class="button danger" type="button" id="open-delete-card-dialog">Удалить карточку</button>
+        {% endif %}
+      </div>
+      {% if record.image %}
+        <dialog class="confirm-dialog" id="delete-image-dialog" aria-labelledby="delete-image-title">
+          <form method="post" action="{% url 'remove_record_image' record.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="return_to" value="{{ return_to }}">
+            <h2 id="delete-image-title">Вы действительно хотите удалить изображение?</h2>
+            {% if not record.has_descriptive_metadata %}<p>Пустая карточка также будет удалена.</p>{% endif %}
+            <div class="confirm-dialog-actions">
+              <button class="button secondary" type="button" id="cancel-delete-image">Нет</button>
+              <button class="button danger" type="submit">Удалить</button>
+            </div>
+          </form>
+        </dialog>
+      {% endif %}
+      {% if not record.image %}
+        <dialog class="confirm-dialog" id="delete-card-dialog" aria-labelledby="delete-card-title">
+          <form method="post" action="{% url 'delete_record' record.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="return_to" value="{{ return_to }}">
+            <h2 id="delete-card-title">Вы действительно хотите удалить карточку?</h2>
+            <p>Описание и другие данные карточки будут удалены.</p>
+            <div class="confirm-dialog-actions">
+              <button class="button secondary" type="button" id="cancel-delete-card">Нет</button>
+              <button class="button danger" type="submit">Удалить</button>
+            </div>
+          </form>
+        </dialog>
+      {% endif %}
+    {% endif %}
+  </section>
+  <section class="detail-content">
+    <p class="eyebrow">{{ record.category }} / {{ record.subcategory }}</p><h1>{{ record.concept|default:record.filename }}</h1>
+    {% if perms.catalog.change_imagerecord %}
+      <p><a href="{% url 'record_history' record.pk %}?return_to={{ return_to|urlencode }}">История изменений →</a></p>
+      <form method="post" action="{% url 'edit_record' record.pk %}" class="edit-form">
+        {% csrf_token %}
+        <input type="hidden" name="return_to" value="{{ return_to }}">
+        {% for field in form %}<label>{{ field.label }}{{ field }}{% if field.errors %}<small class="error">{{ field.errors }}</small>{% endif %}</label>{% endfor %}
+        <button class="button primary" type="submit">Сохранить карточку</button>
+      </form>
+      {% if record.image %}
+        <section class="ai-panel" aria-labelledby="ai-panel-title">
+          <h2 id="ai-panel-title">Помощник Qwen</h2>
+          <p>Модель предлагает описание. Изменения попадут в карточку только после вашего подтверждения.</p>
+          {% if ai_available %}
+            <form method="post" action="{% url 'queue_ai_analysis' record.pk %}">
+              {% csrf_token %}<input type="hidden" name="return_to" value="{{ return_to }}">
+              <button class="button secondary" type="submit">Предложить описание ИИ</button>
+            </form>
+          {% else %}
+            <p>API модели ещё не подключён.</p>
+          {% endif %}
+          {% if ai_job %}
+            <p class="ai-status">Последний анализ: {{ ai_job.get_status_display }} · {{ ai_job.model_name }}</p>
+            {% if ai_job.status == 'pending' or ai_job.status == 'running' %}
+              <p>Обновите страницу позже, чтобы увидеть результат.</p>
+            {% elif ai_job.status == 'failed' %}
+              <p class="error">{{ ai_job.error }}</p>
+            {% elif ai_job.status == 'done' and ai_job.image_sha256 == record.sha256 %}
+              <form method="post" action="{% url 'apply_ai_suggestions' record.pk ai_job.pk %}" class="ai-review-form">
+                {% csrf_token %}<input type="hidden" name="return_to" value="{{ return_to }}">
+                {% for row in ai_rows %}
+                  <label class="ai-suggestion">
+                    <input type="checkbox" name="fields" value="{{ row.field }}" {% if not row.current %}checked{% endif %}>
+                    <span><strong>{{ row.label }}</strong><small>Сейчас: {{ row.current|default:'—'|truncatechars:180 }}</small><span>{{ row.suggested|linebreaksbr }}</span></span>
+                  </label>
+                {% empty %}<p>Модель не предложила значений для полей карточки.</p>{% endfor %}
+                {% if ai_rows %}<button class="button primary" type="submit">Принять выбранные поля</button>{% endif %}
+              </form>
+              {% if ai_job.suggestions.visible_text %}<p><strong>Распознанный текст:</strong> {{ ai_job.suggestions.visible_text|linebreaksbr }}</p>{% endif %}
+              <form method="post" action="{% url 'reject_ai_suggestions' record.pk ai_job.pk %}">
+                {% csrf_token %}<input type="hidden" name="return_to" value="{{ return_to }}">
+                <button class="button text-button" type="submit">Отклонить предложения</button>
+              </form>
+            {% endif %}
+          {% endif %}
+        </section>
+      {% endif %}
+    {% else %}
+      <dl class="metadata">
+        <div><dt>Путь в датасете</dt><dd>{{ record.original_path|default:'—' }}</dd></div>
+        <div><dt>Категория</dt><dd>{{ record.category|default:'—' }}</dd></div>
+        <div><dt>Подкатегория</dt><dd>{{ record.subcategory|default:'—' }}</dd></div>
+        <div><dt>Концепт</dt><dd>{{ record.concept|default:'—' }}</dd></div>
+        <div><dt>Описание</dt><dd>{{ record.description|default:'—'|ornament_source_links:record.original_path|linebreaksbr }}</dd></div>
+        <div><dt>Стиль изображения</dt><dd>{{ record.style|default:'—' }}</dd></div>
+        <div><dt>Дополнительная информация</dt><dd>{{ record.extra_info|default:'—'|linebreaksbr }}</dd></div>
+        <div><dt>Источник</dt><dd>{{ record.source|default:'—' }}</dd></div>
+      </dl>
+    {% endif %}
+    {% if record.exif or not perms.catalog.change_imagerecord %}<details class="exif"><summary>EXIF метаданные</summary>{% if record.exif %}<dl>{% for key, value in record.exif.items %}<div><dt>{{ key }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% else %}<p>—</p>{% endif %}</details>{% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if record.image %}
+<script>
+(() => {
+  const stage = document.getElementById('segment-stage');
+  const overlay = document.getElementById('segment-overlay');
+  const pointLayer = document.getElementById('segment-points');
+  document.querySelectorAll('.segment-show').forEach(button => button.addEventListener('click', () => {
+    overlay.src = button.dataset.maskUrl;
+    overlay.hidden = false;
+  }));
+  document.getElementById('segment-hide')?.addEventListener('click', () => { overlay.hidden = true; });
+  const start = document.getElementById('segment-start');
+  if (!start) return;
+  const controls = document.getElementById('segment-controls');
+  const status = document.getElementById('segment-status');
+  const save = document.getElementById('segment-save');
+  const description = document.getElementById('segment-description');
+  const positive = document.getElementById('segment-positive');
+  const negative = document.getElementById('segment-negative');
+  const boxButton = document.getElementById('segment-box');
+  const boxOverlay = document.getElementById('segment-box-overlay');
+  const ink = document.getElementById('segment-ink');
+  let regionBox = null, drawing = false, dragStart = null, suppressClick = false;
+  let points = [];
+  let label = 1;
+  let revision = 0;
+  const csrf = document.querySelector('input[name="csrfmiddlewaretoken"]').value;
+  function setStatus(message) { status.textContent = message; }
+  function reset() {
+    revision++;
+    points = [];
+    regionBox = null; boxOverlay.hidden = true;
+    pointLayer.replaceChildren();
+    overlay.hidden = true;
+    save.disabled = true;
+    dragStart=null; suppressClick=false; drawing=ink.checked;
+    stage.style.touchAction=drawing?'none':'';
+    boxButton.classList.toggle('is-selected',drawing);
+    setStatus(drawing?'Обведите рисунок рамкой без номера.':'Нажмите на изображение или обведите объект рамкой.');
+  }
+  start.addEventListener('click', () => {
+    controls.hidden = false;
+    stage.classList.add('segment-editing');
+    start.hidden = true;
+    reset();
+  });
+  document.getElementById('segment-reset').addEventListener('click', reset);
+  function selectLabel(value) {
+    stage.style.touchAction=''; drawing = false; boxButton.classList.remove("is-selected");
+    label = value;
+    positive.classList.toggle('is-selected', value === 1);
+    negative.classList.toggle('is-selected', value === 0);
+  }
+  positive.addEventListener('click', () => selectLabel(1));
+  negative.addEventListener('click', () => selectLabel(0));
+  async function postJson(url, payload) {
+    const response = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: JSON.stringify(payload)});
+    if (response.redirected) throw new Error('Сессия истекла. Войдите на сайт заново.');
+    if (!response.headers.get('content-type')?.includes('application/json')) {
+      if (response.status === 403) throw new Error('Доступ отклонён. Обновите страницу и повторите попытку.');
+      throw new Error('Не удалось выполнить запрос (HTTP ' + response.status + '). Попробуйте ещё раз позже.');
+    }
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Ошибка выделения');
+    return data;
+  }
+  function position(event) {
+    const rect = stage.getBoundingClientRect();
+    return {x: Math.max(0, Math.min(1, (event.clientX-rect.left)/rect.width)), y: Math.max(0, Math.min(1, (event.clientY-rect.top)/rect.height))};
+  }
+  function paintBox() {
+    boxOverlay.hidden = !regionBox;
+    if (!regionBox) return;
+    boxOverlay.style.left = regionBox[0]*100+'%'; boxOverlay.style.top = regionBox[1]*100+'%';
+    boxOverlay.style.width = (regionBox[2]-regionBox[0])*100+'%'; boxOverlay.style.height = (regionBox[3]-regionBox[1])*100+'%';
+  }
+  boxButton.addEventListener('click', () => {
+    ink.checked = true; revision++; save.disabled=true; overlay.hidden=true;
+    drawing = true; boxButton.classList.add('is-selected');
+    positive.classList.remove('is-selected'); negative.classList.remove('is-selected');
+    setStatus('Проведите рамку вокруг орнамента, не захватывая номер.');
+  });
+  stage.addEventListener('dragstart', event => event.preventDefault());
+  boxButton.addEventListener('click', () => { stage.style.touchAction='none'; });
+  stage.addEventListener('pointerdown', event => {
+    if (controls.hidden || !drawing) return;
+    event.preventDefault(); dragStart = position(event); suppressClick = true;
+    revision++; save.disabled = true; overlay.hidden = true;
+    points = []; pointLayer.replaceChildren();
+    stage.setPointerCapture(event.pointerId);
+  });
+  stage.addEventListener('pointermove', event => {
+    if (!dragStart) return;
+    const p = position(event);
+    regionBox = [Math.min(dragStart.x,p.x), Math.min(dragStart.y,p.y), Math.max(dragStart.x,p.x), Math.max(dragStart.y,p.y)];
+    paintBox();
+  });
+  stage.addEventListener('pointerup', event => {
+    if (!dragStart) return;
+    const p = position(event);
+    regionBox = [Math.min(dragStart.x,p.x), Math.min(dragStart.y,p.y), Math.max(dragStart.x,p.x), Math.max(dragStart.y,p.y)];
+    dragStart = null; stage.releasePointerCapture(event.pointerId); paintBox(); selectLabel(1);
+    if (regionBox[2]-regionBox[0]<.005 || regionBox[3]-regionBox[1]<.005) { reset(); return; }
+    preview();
+  });
+  stage.addEventListener('pointercancel', () => { dragStart=null; reset(); });
+  ink.addEventListener('change', () => {
+    revision++; save.disabled=true; overlay.hidden=true;
+    if (regionBox) preview();
+    else if (ink.checked) { stage.style.touchAction='none'; drawing=true; boxButton.classList.add('is-selected'); setStatus('Обведите рисунок рамкой без номера.'); }
+    else { selectLabel(1); if (points.length) preview(); }
+  });
+  async function preview() {
+    const current = ++revision;
+    save.disabled = true; overlay.hidden = true;
+    setStatus('Выделяем область…');
+    try {
+      const data = await postJson(stage.dataset.previewUrl, {points, box:regionBox, mode:ink.checked?'ink':'model', image_sha256:stage.dataset.imageSha256});
+      if (current !== revision) return;
+      overlay.src = data.mask; overlay.hidden = false; save.disabled = false;
+      setStatus('Проверьте выделение и добавьте описание.');
+    } catch (error) { if (current === revision) setStatus(error.message); }
+  }
+  stage.addEventListener('click', event => {
+    if (suppressClick) { suppressClick=false; return; }
+    if (controls.hidden || drawing || points.length>=12 || ink.checked) return;
+    const {x,y}=position(event);
+    if (regionBox && !(x>=regionBox[0] && x<regionBox[2] && y>=regionBox[1] && y<regionBox[3])) { setStatus('Поставьте точку внутри рамки.'); return; }
+    points.push({x,y,label});
+    const marker=document.createElement('span'); marker.className='segment-point'+(label?'':' is-negative');
+    marker.style.left=x*100+'%'; marker.style.top=y*100+'%'; pointLayer.append(marker);
+    preview();
+  });
+  save.addEventListener('click', async () => {
+    if (!description.value.trim()) { setStatus('Введите описание сегмента.'); description.focus(); return; }
+    save.disabled = true;
+    setStatus('Сохраняем сегмент…');
+    try {
+      await postJson(stage.dataset.saveUrl, {points, box:regionBox, mode:ink.checked?'ink':'model', description: description.value, image_sha256: stage.dataset.imageSha256});
+      location.reload();
+    } catch (error) { setStatus(error.message); save.disabled = false; }
+  });
+})();
+</script>
+{% endif %}
+{% if perms.catalog.change_imagerecord %}
+<script>
+  const deleteDialog = document.getElementById('delete-image-dialog') || document.getElementById('delete-card-dialog');
+  document.getElementById('open-delete-image-dialog')?.addEventListener('click', () => deleteDialog.showModal());
+  document.getElementById('open-delete-card-dialog')?.addEventListener('click', () => deleteDialog.showModal());
+  document.getElementById('cancel-delete-image')?.addEventListener('click', () => deleteDialog.close());
+  document.getElementById('cancel-delete-card')?.addEventListener('click', () => deleteDialog.close());
+</script>
+{% endif %}
+{% endblock %}

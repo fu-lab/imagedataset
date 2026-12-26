@@ -1,0 +1,32 @@
+{% extends 'catalog/base.html' %}
+{% block title %}Нет данных: {{ label }} — Цифровая культура{% endblock %}
+{% block content %}
+<div class="detail-nav"><a href="{% url 'missing_data' %}">← Все поля</a></div>
+<section class="missing-data-head">
+  <p class="eyebrow">Нет данных</p>
+  <h1>{{ label }}</h1>
+  <p>Карточки, в которых поле «{{ label }}» не заполнено.</p>
+</section>
+<div class="list-head"><h2>Изображения</h2><span>{{ page.paginator.count }} записей</span></div>
+<section class="gallery" aria-label="Карточки без данных">
+  {% for record in page %}
+  <a class="image-card" id="card-{{ record.pk }}" href="{% url 'detail' record.pk %}?return_to={{ request.get_full_path|urlencode }}">
+    <div class="image-frame">{% if record.thumbnail %}<img src="{{ record.thumbnail.url }}" alt="{{ record.description|default:record.filename|truncatechars:120 }}" loading="lazy">{% else %}<div class="image-missing"><span class="missing-icon" aria-hidden="true">◫</span><span>Изображение ожидается</span></div>{% endif %}</div>
+    <div class="card-content"><div class="card-line"><span class="file-code">{{ record.original_path }}</span><span class="style-pill">{{ record.style|default:'Без стиля' }}</span></div><h3>{{ record.description|default:record.concept|default:record.filename|truncatechars:105 }}</h3><p>{{ record.concept }}</p></div>
+  </a>
+  {% empty %}<div class="empty-state"><h3>Все карточки заполнены</h3><p>Для этого поля пустых карточек нет.</p></div>{% endfor %}
+</section>
+{% if page.paginator.num_pages > 1 %}
+<nav class="pagination" aria-label="Страницы списка">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Назад</a>{% endif %}
+  <span class="page-summary">Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+  <span class="page-numbers">
+    {% for number in page_numbers %}
+      {% if number == page.number %}<span class="page-number current" aria-current="page">{{ number }}</span>
+      {% else %}<a class="page-number" href="?page={{ number }}" aria-label="Страница {{ number }}">{{ number }}</a>{% endif %}
+    {% endfor %}
+  </span>
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Далее</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

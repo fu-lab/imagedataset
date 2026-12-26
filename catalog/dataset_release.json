@@ -1,0 +1,37 @@
+{
+  "version": "2.0.0",
+  "date": "2026-11-26",
+  "concept": "Марийский орнамент",
+  "source_folders": [
+    "02",
+    "12",
+    "13"
+  ],
+  "source_cards": 1461,
+  "images": 741,
+  "instances": 2097,
+  "motifs": 699,
+  "vectors": 720,
+  "groups": 21,
+  "annotation_quality": "automatic whole-motif envelopes; not manually verified ground truth",
+  "splits": {
+    "train": {
+      "images": 521,
+      "instances": 1473,
+      "groups": 15
+    },
+    "val": {
+      "images": 75,
+      "instances": 207,
+      "groups": 3
+    },
+    "test": {
+      "images": 145,
+      "instances": 417,
+      "groups": 3
+    }
+  },
+  "filename": "mari_ornament_yolo11seg_v2.zip",
+  "bytes": 73995148,
+  "sha256": "96b5483fe3f0ab15861ea4a746ddea27bc4efd68567fe77306aa5af892602969"
+}

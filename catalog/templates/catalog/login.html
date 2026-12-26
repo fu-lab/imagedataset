@@ -1,0 +1,3 @@
+{% extends 'catalog/base.html' %}
+{% block title %}Вход — Цифровая культура{% endblock %}
+{% block content %}<section class="auth-box"><p class="eyebrow">Доступ редактора</p><h1>Войти в каталог</h1><p>После входа можно менять описания и загружать изображения.</p>{% if form.errors %}<p class="error">Проверьте имя пользователя и пароль.</p>{% endif %}<form method="post">{% csrf_token %}<label>Имя пользователя<input type="text" name="username" autocomplete="username" required autofocus></label><label>Пароль<input type="password" name="password" autocomplete="current-password" required></label><button class="button primary" type="submit">Войти</button></form></section>{% endblock %}

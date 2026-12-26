@@ -1,0 +1,59 @@
+{% extends 'catalog/base.html' %}{% load static %}
+{% block content %}
+<p class="memorial-dedication">Памяти Тамары Лаврентьевны Молотовой</p>
+<section class="workspace-head{% if carousel_items %} with-carousel{% endif %}">
+  <div><p class="eyebrow">Цифровая культура / коллекция</p><h1>Каталог изображений</h1><p class="intro">Карточки датасета с описаниями, классификацией и источниками.</p></div>
+  <div class="stats" aria-label="Состояние коллекции"><div><strong>{{ stats.total }}</strong><span>карточек</span></div><div><strong>{{ stats.ready }}</strong><span>с изображением</span></div><div><strong>{{ stats.missing }}</strong><span>ожидают файл</span></div></div>
+</section>
+{% if carousel_items %}
+<section class="color-carousel" aria-label="Цветные изображения папки 01">
+  <div class="color-carousel-viewport" id="color-carousel-viewport" aria-label="Карусель цветных изображений">
+  </div>
+  {{ carousel_items|json_script:"carousel-data" }}
+</section>
+{% endif %}
+{% if perms.catalog.add_imagerecord %}
+<section class="upload-panel" aria-labelledby="upload-title">
+  <div><p class="eyebrow">Пополнение коллекции</p><h2 id="upload-title">Загрузить изображения</h2><p>Файлы из папки сопоставятся с карточками по их относительному пути.</p></div>
+  <div class="upload-controls">
+    <label class="button primary">Выбрать файлы<input type="file" id="file-picker" accept="image/jpeg,image/png,image/webp,image/tiff" multiple hidden></label>
+    <label class="button secondary">Выбрать папку<input type="file" id="folder-picker" webkitdirectory multiple hidden></label>
+    <a class="button text-button" href="{% url 'imports' %}">Импорт по ссылке</a>
+  </div>
+  <div id="upload-progress" class="upload-progress" role="status" aria-live="polite"></div>
+  <form id="csrf-form" hidden>{% csrf_token %}</form>
+</section>
+{% endif %}
+<form class="filters" method="get" aria-label="Поиск и фильтры">
+  <label class="search-wrap"><span class="sr-only">Поиск по каталогу</span><input name="q" value="{{ query }}" placeholder="Поиск по всем полям карточки и файлу"></label>
+  <label><span class="sr-only">Папка датасета</span><select name="folder"><option value="">Все папки</option>{% for option in folders %}<option value="{{ option }}" {% if folder == option %}selected{% endif %}>Папка {{ option }}</option>{% endfor %}</select></label>
+  <label><span class="sr-only">Категория</span><select name="category"><option value="">Все категории</option>{% for option in categories %}<option value="{{ option }}" {% if category == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
+  <label><span class="sr-only">Подкатегория</span><select name="subcategory"><option value="">Все подкатегории</option>{% for option in subcategories %}<option value="{{ option }}" {% if subcategory == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
+  <label><span class="sr-only">Стиль</span><select name="style"><option value="">Любой стиль</option>{% for option in styles %}<option value="{{ option }}" {% if style == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
+  <label><span class="sr-only">Наличие файла</span><select name="status"><option value="">Все файлы</option><option value="ready" {% if status == 'ready' %}selected{% endif %}>С изображением</option><option value="missing" {% if status == 'missing' %}selected{% endif %}>Ожидают файл</option></select></label>
+  <button class="button secondary" type="submit">Найти</button>
+</form>
+<div class="list-head"><h2>Изображения</h2><span>{{ page.paginator.count }} записей</span></div>
+<section class="gallery" aria-label="Список изображений">
+  {% for record in page %}
+  <a class="image-card" id="card-{{ record.pk }}" href="{% url 'detail' record.pk %}?return_to={{ request.get_full_path|urlencode }}">
+    <div class="image-frame">{% if record.thumbnail %}<img src="{{ record.thumbnail.url }}" alt="{{ record.concept|default:record.description|default:record.filename|truncatechars:140 }}" loading="lazy">{% else %}<div class="image-missing"><span class="missing-icon" aria-hidden="true">◫</span><span>Изображение ожидается</span></div>{% endif %}</div>
+    <div class="card-content"><div class="card-line"><span class="file-code">{{ record.original_path }}</span><span class="style-pill">{{ record.style|default:'Без стиля' }}</span></div><h3>{{ record.description|default:record.concept|default:record.filename|truncatechars:105 }}</h3><p>{{ record.concept }}</p></div>
+  </a>
+  {% empty %}<div class="empty-state"><h3>Ничего не найдено</h3><p>Попробуйте изменить запрос или фильтры.</p></div>{% endfor %}
+</section>
+{% if page.paginator.num_pages > 1 %}
+<nav class="pagination" aria-label="Страницы каталога">
+  {% if page.has_previous %}<a href="{{ pagination_prefix }}{{ page.previous_page_number }}">Назад</a>{% endif %}
+  <span class="page-summary">Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+  <span class="page-numbers">
+    {% for number in page_numbers %}
+      {% if number == page.number %}<span class="page-number current" aria-current="page">{{ number }}</span>
+      {% else %}<a class="page-number" href="{{ pagination_prefix }}{{ number }}" aria-label="Страница {{ number }}">{{ number }}</a>{% endif %}
+    {% endfor %}
+  </span>
+  {% if page.has_next %}<a href="{{ pagination_prefix }}{{ page.next_page_number }}">Далее</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if carousel_items %}<script src="{% static 'catalog/carousel.js' %}?v=5" defer></script>{% endif %}{% if user.is_authenticated %}<script src="{% static 'catalog/upload.js' %}" defer></script>{% endif %}{% endblock %}

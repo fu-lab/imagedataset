@@ -1,0 +1,28 @@
+{% extends 'catalog/base.html' %}
+{% block title %}История {{ record.filename }} — Цифровая культура{% endblock %}
+{% block content %}
+<div class="detail-nav"><nav class="detail-nav-links"><a href="{{ detail_url }}">← К карточке</a></nav><span>{{ record.original_path }}</span></div>
+<section class="history-page">
+  <h1>История изменений</h1>
+  <p>Записи сохраняются с момента включения журнала. Восстановление возвращает текстовые поля карточки к состоянию до выбранной правки. Файлы изображений восстанавливаются из резервной копии.</p>
+  {% for entry in entries %}
+    <article class="history-entry">
+      <div class="history-heading"><h2>{{ entry.get_action_display }}</h2><span>{{ entry.created_at|date:'d.m.Y H:i' }} · {{ entry.actor_name }}</span></div>
+      {% if entry.changes %}
+        <dl class="history-changes">
+        {% for label, old, new in entry.changes %}
+          <div><dt>{{ label }}</dt><dd><span>{{ old|default:'—' }}</span><span aria-hidden="true">→</span><span>{{ new|default:'—' }}</span></dd></div>
+        {% endfor %}
+        </dl>
+      {% elif entry.action == 'image_uploaded' or entry.action == 'image_replaced' or entry.action == 'image_removed' %}
+        <p>Файл изображения: {% if entry.before.image %}{{ entry.before.width }} × {{ entry.before.height }}{% else %}нет{% endif %} → {% if entry.after.image %}{{ entry.after.width }} × {{ entry.after.height }}{% else %}нет{% endif %}</p>
+      {% elif entry.action == 'segment_created' %}<p>{{ entry.after.description }}</p>
+      {% elif entry.action == 'segment_updated' %}<p>{{ entry.before.description }} → {{ entry.after.description }}</p>
+      {% elif entry.action == 'segment_deleted' %}<p>{{ entry.before.description }}</p>
+      {% endif %}
+      {% if entry.can_restore %}<form method="post" action="{% url 'restore_record_metadata' record.pk entry.pk %}" onsubmit="return confirm('Восстановить все поля карточки до этой правки? Более поздние изменения полей будут перезаписаны.');">{% csrf_token %}<input type="hidden" name="return_to" value="{{ return_to }}"><button class="button secondary" type="submit">Восстановить поля до этой правки</button></form>{% endif %}
+    </article>
+  {% empty %}<p>Изменений пока нет.</p>{% endfor %}
+  {% if entries.paginator.num_pages > 1 %}<nav class="pagination" aria-label="Страницы истории">{% if entries.has_previous %}<a href="?return_to={{ return_to|urlencode }}&amp;page={{ entries.previous_page_number }}">Назад</a>{% endif %}<span>Страница {{ entries.number }} из {{ entries.paginator.num_pages }}</span>{% if entries.has_next %}<a href="?return_to={{ return_to|urlencode }}&amp;page={{ entries.next_page_number }}">Далее</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}

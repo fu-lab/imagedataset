@@ -1,0 +1,17 @@
+{% extends 'catalog/base.html' %}
+{% block title %}Нет данных — Цифровая культура{% endblock %}
+{% block content %}
+<div class="detail-nav"><a href="{% url 'index' %}">← К каталогу</a></div>
+<section class="missing-data-head">
+  <p class="eyebrow">Проверка карточек</p>
+  <h1>Нет данных</h1>
+  <p>Выберите поле, чтобы найти карточки без его описания.</p>
+</section>
+<nav class="missing-data-fields" aria-label="Поля без данных">
+  {% for item in fields %}
+    <a class="missing-data-field" href="{% url 'missing_data_field' item.slug %}">
+      <span>{{ item.label }}</span><strong>{{ item.count }}</strong>
+    </a>
+  {% endfor %}
+</nav>
+{% endblock %}

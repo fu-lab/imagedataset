@@ -1,0 +1,20 @@
+{% extends 'catalog/base.html' %}
+{% block title %}Модераторы — Цифровая культура{% endblock %}
+{% block content %}
+<div class="detail-nav"><a href="{% url 'index' %}">← К каталогу</a></div>
+{% if form.errors %}
+<div class="message error" role="alert">
+  <strong>Модератор не создан. Исправьте ошибки в форме:</strong>
+  <ul>
+    {% for field in form %}{% for error in field.errors %}<li>{{ field.label }}: {{ error }}</li>{% endfor %}{% endfor %}
+    {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+<section class="people-layout">
+  <div><p class="eyebrow">Управление доступом</p><h1>Модераторы</h1><p class="intro">Модераторы могут загружать изображения, импортировать их по ссылке и редактировать карточки. Просмотр каталога открыт всем.</p>
+    <div class="people-list"><h2>Действующие модераторы</h2>{% for person in people %}<div class="person-row"><strong>{{ person.username }}</strong><span>{% if person.is_active %}Активен{% else %}Отключён{% endif %}</span></div>{% empty %}<p>Модераторов пока нет.</p>{% endfor %}</div>
+  </div>
+  <form method="post" class="person-form" novalidate>{% csrf_token %}<h2>Добавить модератора</h2>{% for field in form %}<label>{{ field.label }}{{ field }}{% if field.help_text %}<small>{{ field.help_text|safe }}</small>{% endif %}{% if field.errors %}<small class="error">{{ field.errors }}</small>{% endif %}</label>{% endfor %}<button class="button primary" type="submit">Создать аккаунт</button></form>
+</section>
+{% endblock %}
